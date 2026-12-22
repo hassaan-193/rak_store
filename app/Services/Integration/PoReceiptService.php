@@ -28,6 +28,10 @@ class PoReceiptService
     /** True when the last recordEntry() call returned an existing entry (same submission_uuid). */
     public $lastReplayed = false;
 
+    /** Set while recordEntries() runs, so nothing is sent before the outer transaction commits. */
+    private $holdDelivery = false;
+    private $heldOutboxIds = [];
+
     /**
      * @param array $data portal_order_line_id, type, quantity, entry_date, vendor_dn_number,
      *                    site_receiver_name, source_stock_item_id, issue_destination, category,
@@ -178,6 +182,46 @@ class PoReceiptService
         $this->deliverQuietly($outboxId);
 
         return $entry;
+    }
+
+    /**
+     * Record several items of one order from the entry screen, all or nothing. Each row is a
+     * recordEntry() payload plus 'label' (material name, used in error messages). Portal
+     * messages are held back until everything is committed. Returns how many entries were new.
+     */
+    public function recordEntries(PortalOrder $order, array $rows, ?UploadedFile $file, int $userId): int
+    {
+        $files = [];
+        $saved = 0;
+        $this->heldOutboxIds = [];
+        $this->holdDelivery = true;
+
+        try {
+            DB::transaction(function () use ($order, $rows, $file, $userId, &$files, &$saved) {
+                foreach ($rows as $data) {
+                    try {
+                        $entry = $this->recordEntry($order, $data, $file, $userId);
+                    } catch (DomainException $e) {
+                        throw new DomainException($data['label'] . ': ' . $e->getMessage());
+                    }
+                    if (!$this->lastReplayed) {
+                        $saved++;
+                        $files[] = $entry->dn_file_path;
+                    }
+                }
+            });
+        } catch (\Throwable $e) {
+            Storage::delete(array_filter($files));
+            throw $e;
+        } finally {
+            $this->holdDelivery = false;
+        }
+
+        foreach ($this->heldOutboxIds as $id) {
+            $this->deliverQuietly($id);
+        }
+
+        return $saved;
     }
 
     /**
@@ -388,6 +432,11 @@ class PoReceiptService
     public function deliverQuietly(?int $outboxId): void
     {
         if (!$outboxId) {
+            return;
+        }
+        if ($this->holdDelivery) {
+            $this->heldOutboxIds[] = $outboxId;
+
             return;
         }
         try {

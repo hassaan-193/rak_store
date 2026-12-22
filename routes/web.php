@@ -175,7 +175,8 @@ Route::middleware(['auth', 'role_or_permission:super-admin|approver|po-receive']
     Route::get('portal-orders/{portalOrder}/entries/{entry}/dn', [PortalOrderController::class, 'downloadDn'])->name('portal-orders.entries.dn');
 });
 Route::middleware(['auth', 'permission:po-receive'])->group(function () {
-    Route::post('portal-orders/{portalOrder}/entries', [PortalOrderController::class, 'storeEntry'])->name('portal-orders.entries.store');
+    Route::get('portal-orders/{portalOrder}/record/{type}', [PortalOrderController::class, 'record'])->where('type', 'store_receipt|direct_to_site|from_stock')->name('portal-orders.record');
+    Route::post('portal-orders/{portalOrder}/record/{type}', [PortalOrderController::class, 'storeEntries'])->where('type', 'store_receipt|direct_to_site|from_stock')->name('portal-orders.record.store');
     Route::post('portal-orders/{portalOrder}/entries/{entry}/void', [PortalOrderController::class, 'voidEntry'])->name('portal-orders.entries.void');
     Route::post('portal-orders/{portalOrder}/resync', [PortalOrderController::class, 'resync'])->name('portal-orders.resync');
 });

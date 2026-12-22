@@ -72,9 +72,9 @@
 
           @if($canReceive && $canEnter)
             <hr>
-            <button type="button" class="btn btn-primary entry-btn" data-type="store_receipt"><i class="fa fa-warehouse"></i> Record receipt at store</button>
-            <button type="button" class="btn btn-info entry-btn" data-type="direct_to_site"><i class="fa fa-truck"></i> Record direct to site</button>
-            <button type="button" class="btn btn-secondary entry-btn" data-type="from_stock"><i class="fa fa-boxes"></i> Supply from stock</button>
+            <a href="{{ route('portal-orders.record', [$portalOrder, 'store_receipt']) }}" class="btn btn-primary"><i class="fa fa-warehouse"></i> Record receipt at store</a>
+            <a href="{{ route('portal-orders.record', [$portalOrder, 'direct_to_site']) }}" class="btn btn-info"><i class="fa fa-truck"></i> Record direct to site</a>
+            <a href="{{ route('portal-orders.record', [$portalOrder, 'from_stock']) }}" class="btn btn-secondary"><i class="fa fa-boxes"></i> Supply from stock</a>
           @endif
         </div>
       </div>
@@ -169,97 +169,6 @@
 </div>
 
 @if($canReceive)
-{{-- Record entry modal (one form, fields shown per type) --}}
-<div class="modal fade" id="entryModal" tabindex="-1" role="dialog" aria-hidden="true">
-  <div class="modal-dialog" role="document">
-    <form method="POST" action="{{ route('portal-orders.entries.store', $portalOrder) }}" enctype="multipart/form-data" class="modal-content">
-      @csrf
-      <input type="hidden" name="type" id="entry-type" value="{{ old('type', 'store_receipt') }}">
-      <input type="hidden" name="submission_uuid" id="submission-uuid" value="{{ old('submission_uuid') }}">
-      <div class="modal-header">
-        <h5 class="modal-title" id="entry-title">Record entry</h5>
-        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-      </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label>Item</label>
-          <select name="portal_order_line_id" id="entry-line" class="form-control" required>
-            @foreach($portalOrder->lines as $l)
-              <option value="{{ $l->id }}" data-name="{{ mb_strtolower($l->material_name) }}" {{ (string) old('portal_order_line_id') === (string) $l->id ? 'selected' : '' }}>{{ $l->material_name }} ({{ $fmt($l->quantity_ordered) }} {{ $l->unit }})</option>
-            @endforeach
-          </select>
-        </div>
-        <div class="form-row">
-          <div class="form-group col-6">
-            <label>Quantity</label>
-            <input type="number" name="quantity" step="0.001" min="0.001" class="form-control" required value="{{ old('quantity') }}">
-            <small class="text-warning d-none" id="over-warn"><span id="over-warn-text"></span></small>
-          </div>
-          <div class="form-group col-6">
-            <label>Date</label>
-            <input type="date" name="entry_date" max="{{ now()->toDateString() }}" class="form-control" required value="{{ old('entry_date', now()->toDateString()) }}">
-          </div>
-        </div>
-        <div class="form-group type-field type-store_receipt type-direct_to_site">
-          <label>Vendor DN number</label>
-          <input type="text" name="vendor_dn_number" class="form-control" maxlength="100" value="{{ old('vendor_dn_number') }}">
-        </div>
-        <div class="form-group type-field type-store_receipt">
-          <label>Stock category <small class="text-muted">(default General)</small></label>
-          <input type="text" name="category" class="form-control" maxlength="255" value="{{ old('category') }}" placeholder="General">
-        </div>
-        <div class="form-row type-field type-store_receipt">
-          <div class="form-group col-6">
-            <label>Warehouse location</label>
-            <input type="text" name="store_location" class="form-control" maxlength="255" value="{{ old('store_location') }}">
-          </div>
-          <div class="form-group col-6">
-            <label>Stock destination</label>
-            <select name="stock_scope" class="form-control">
-              <option value="general" {{ old('stock_scope') === 'general' ? 'selected' : '' }}>General stock</option>
-              @if($portalOrder->project_id)<option value="project" {{ old('stock_scope') === 'project' ? 'selected' : '' }}>Project: {{ $portalOrder->project_name }}</option>@endif
-            </select>
-          </div>
-        </div>
-        <div class="form-group type-field type-direct_to_site">
-          <label>Site receiver name</label>
-          <input type="text" name="site_receiver_name" class="form-control" maxlength="255" value="{{ old('site_receiver_name') }}">
-        </div>
-        <div class="form-group type-field type-direct_to_site">
-          <label>Photo / PDF of the signed DN <small class="text-muted">(jpg, png, pdf, max 5 MB)</small></label>
-          <input type="file" name="dn_file" class="form-control-file" accept=".pdf,.jpg,.jpeg,.png">
-        </div>
-        <div class="form-group type-field type-from_stock">
-          <label>Take from stock row</label>
-          <select name="source_stock_item_id" id="entry-stock" class="form-control">
-            <option value="">-- choose --</option>
-            @foreach($stockByLine as $lineId => $rows)
-              @foreach($rows as $s)
-              <option value="{{ $s->id }}" data-line="{{ $lineId }}" data-qty="{{ (float) $s->quantity }}" {{ (string) old('source_stock_item_id') === (string) $s->id ? 'selected' : '' }}>
-                #{{ $s->id }} | DN {{ optional($s->incomingMaterial)->dn_number ?: '-' }} | {{ optional($s->incomingMaterial)->store_location ?: '-' }} | {{ optional(optional($s->incomingMaterial)->project)->name ?: 'General' }} | {{ $fmt($s->quantity) }} {{ $s->unit }} available
-              </option>
-              @endforeach
-            @endforeach
-          </select>
-          <small class="text-muted" id="stock-empty"></small>
-        </div>
-        <div class="form-group type-field type-from_stock">
-          <label>Stock destination <small class="text-muted">(where the stock goes)</small></label>
-          <input type="text" name="issue_destination" class="form-control" maxlength="255" value="{{ old('issue_destination', $portalOrder->project_name) }}">
-        </div>
-        <div class="form-group">
-          <label>Note</label>
-          <textarea name="note" rows="2" class="form-control" maxlength="1000">{{ old('note') }}</textarea>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-        <button class="btn btn-primary">Save entry</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 {{-- Void modal --}}
 <div class="modal fade" id="voidModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog" role="document">
@@ -287,64 +196,7 @@
 @push('scripts')
 <script>
   (function () {
-    var titles = {store_receipt: 'Record receipt at store', direct_to_site: 'Record direct to site', from_stock: 'Supply from stock'};
-    var vendorDue = @json(collect($items)->pluck('vendor_due', 'line_id'));
-    var toCover = @json(collect($items)->pluck('to_cover', 'line_id'));
-    function uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }); }
-
-    function setType(type) {
-      $('#entry-type').val(type);
-      if (!$('#submission-uuid').val()) { $('#submission-uuid').val(uuid()); }
-      $('#entry-title').text(titles[type]);
-      $('.type-field').addClass('d-none').find('input,select,textarea').prop('disabled', true);
-      $('.type-' + type).removeClass('d-none').find('input,select,textarea').prop('disabled', false);
-      $('[name=vendor_dn_number]').prop('required', type !== 'from_stock');
-      $('[name=store_location]').prop('required', type === 'store_receipt');
-      $('[name=issue_destination]').prop('required', type === 'from_stock');
-      $('[name=site_receiver_name],[name=dn_file]').prop('required', type === 'direct_to_site');
-      $('#entry-stock').prop('required', type === 'from_stock');
-      filterStock();
-    }
-    function filterStock() {
-      var line = ($('#entry-line').val() || '').toString();
-      var n = 0;
-      $('#entry-stock option[data-line]').each(function () {
-        var match = String($(this).data('line')) === line;
-        $(this).prop('hidden', !match).prop('disabled', !match);
-        if (match) { n++; }
-      });
-      var sel = $('#entry-stock option:selected');
-      if (sel.data('line') !== undefined && String(sel.data('line')) !== line) { $('#entry-stock').val(''); }
-      $('#stock-empty').text(n ? '' : 'No eligible stock for this item.');
-    }
-    function warnOver() {
-      var line = $('#entry-line').val();
-      var q = parseFloat($('[name=quantity]').val());
-      var type = $('#entry-type').val();
-      var msg = '';
-      if (type === 'from_stock') {
-        var avail = parseFloat($('#entry-stock option:selected').data('qty'));
-        var max = Math.min(parseFloat(toCover[line]), isNaN(avail) ? Infinity : avail);
-        if (q > max) { msg = 'Stock issue is limited to ' + max + ' (still to cover / row balance).'; }
-      } else {
-        var max = parseFloat(vendorDue[line]);
-        if (q > max) { msg = 'Not allowed: the vendor only still owes ' + max + '.'; }
-      }
-      // browser-side limit (the server enforces it too)
-      var cap = (typeof max !== 'undefined' && isFinite(max)) ? max : '';
-      $('[name=quantity]').attr('max', cap);
-      $('[name=quantity]')[0].setCustomValidity(msg ? 'Quantity is above the allowed maximum.' : '');
-      $('#over-warn-text').text(msg);
-      $('#over-warn').toggleClass('d-none', !msg);
-    }
-    $('.entry-btn').on('click', function () { $('#submission-uuid').val(uuid()); setType($(this).data('type')); $('#entryModal').modal('show'); });
-    $('#entry-line').on('change', function () { filterStock(); warnOver(); });
-    $('[name=quantity]').on('input', warnOver);
-    $('#entry-stock').on('change', warnOver);
     $('.void-btn').on('click', function () { $('#void-form').attr('action', $(this).data('action')); $('#voidModal').modal('show'); });
-    @if(old('type'))
-      setType(@json(old('type'))); $('#entryModal').modal('show');
-    @endif
   })();
 </script>
 @endpush
