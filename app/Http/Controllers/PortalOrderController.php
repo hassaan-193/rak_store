@@ -112,12 +112,13 @@ class PortalOrderController extends Controller
             'quantity' => 'required|array',
             'quantity.*' => 'nullable|numeric|gt:0|max:99999999',
             'entry_date' => 'required|date|before_or_equal:today',
+            'category.*' => 'nullable|string|max:255',
+            'brand.*' => 'nullable|string|max:255',
         ];
         if (in_array($type, ['store_receipt', 'direct_to_site'], true)) {
             $rules['vendor_dn_number'] = 'required|string|max:100';
         }
         if ($type === 'store_receipt') {
-            $rules['category.*'] = 'nullable|string|max:255';
             $rules['store_location'] = 'required|string|max:255';
             $rules['stock_scope'] = 'nullable|in:general,project';
         }
@@ -155,12 +156,19 @@ class PortalOrderController extends Controller
                 return back()->withInput()->withErrors(['source_stock_item_id' => $name . ': choose the stock row to take from.']);
             }
 
+            $category = trim($data['category'][$lineId] ?? '');
+            $brand = trim($data['brand'][$lineId] ?? '');
+            if ($category === '' || $brand === '') {
+                return back()->withInput()->withErrors(['category' => $name . ': enter the category and brand.']);
+            }
+
             $rows[] = array_merge($data, [
                 'type' => $type,
                 'label' => $name,
                 'portal_order_line_id' => $lineId,
                 'quantity' => $quantity,
-                'category' => $data['category'][$lineId] ?? null,
+                'category' => $category,
+                'brand' => $brand,
                 'source_stock_item_id' => $source,
                 'submission_uuid' => $uuid ? $uuid . '-' . $lineId : null,
             ]);

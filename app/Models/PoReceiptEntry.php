@@ -19,7 +19,7 @@ class PoReceiptEntry extends Model
     protected $fillable = [
         'portal_order_id', 'portal_order_line_id', 'type', 'quantity', 'entry_date', 'vendor_dn_number',
         'site_receiver_name', 'dn_file_path', 'source_stock_item_id', 'stock_item_id', 'note', 'recorded_by',
-        'voided_at', 'void_reason', 'voided_by', 'stock_issue_details', 'submission_uuid',
+        'voided_at', 'void_reason', 'voided_by', 'stock_issue_details', 'submission_uuid', 'category', 'brand',
     ];
 
     protected $casts = [

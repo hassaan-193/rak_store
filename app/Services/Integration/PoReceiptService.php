@@ -100,6 +100,8 @@ class PoReceiptService
                     'note' => $data['note'] ?? null,
                     'recorded_by' => $userId,
                     'submission_uuid' => $uuid,
+                    'category' => trim($data['category'] ?? '') ?: null,
+                    'brand' => trim($data['brand'] ?? '') ?: null,
                 ];
 
                 if ($type === 'store_receipt') {
@@ -478,7 +480,7 @@ class PoReceiptService
         return $header->items()->create([
             'item_name' => $name,
             'category' => $category,
-            'brand' => null,
+            'brand' => trim($data['brand'] ?? '') ?: null,
             'unit' => $unit,
             'quantity' => round($qty, 2),
         ]);

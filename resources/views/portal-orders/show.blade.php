@@ -130,7 +130,9 @@
               <tr class="{{ $e->voided_at ? 'text-muted' : '' }}" @if($e->voided_at) style="text-decoration: line-through" @endif>
                 <td>{{ $e->entry_date->format('d/M/Y') }}</td>
                 <td>{{ $e->type_label }}</td>
-                <td>{{ optional($e->line)->material_name }}</td>
+                <td>{{ optional($e->line)->material_name }}
+                  @if($e->category || $e->brand)<div class="small text-muted">{{ implode(' · ', array_filter([$e->category, $e->brand])) }}</div>@endif
+                </td>
                 <td class="text-right">{{ $fmt($e->quantity) }} {{ optional($e->line)->unit }}</td>
                 <td>{{ $e->vendor_dn_number }}</td>
                 <td>

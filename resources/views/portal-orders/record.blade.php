@@ -97,7 +97,8 @@
                   <th>Code</th><th>Material</th><th>Unit</th><th class="text-right">Ordered</th>
                   <th class="text-right">{{ $fromStock ? 'To cover' : 'Vendor due' }}</th>
                   @if($fromStock)<th style="min-width:280px">Take from stock row</th>@endif
-                  @if($type === 'store_receipt')<th style="min-width:160px">Stock category</th>@endif
+                  <th style="min-width:150px">Category</th>
+                  <th style="min-width:150px">Brand</th>
                   <th style="width:150px">Quantity</th>
                 </tr>
               </thead>
@@ -123,7 +124,7 @@
                           <select name="source_stock_item_id[{{ $id }}]" class="form-control form-control-sm stock-select" {{ $disabled ? 'disabled' : '' }}>
                             <option value="">-- choose --</option>
                             @foreach($stock as $s)
-                              <option value="{{ $s->id }}" data-qty="{{ (float) $s->quantity }}" {{ (string) old("source_stock_item_id.$id") === (string) $s->id ? 'selected' : '' }}>
+                              <option value="{{ $s->id }}" data-qty="{{ (float) $s->quantity }}" data-category="{{ $s->category }}" data-brand="{{ $s->brand }}" {{ (string) old("source_stock_item_id.$id") === (string) $s->id ? 'selected' : '' }}>
                                 #{{ $s->id }} | DN {{ optional($s->incomingMaterial)->dn_number ?: '-' }} | {{ optional($s->incomingMaterial)->store_location ?: '-' }} | {{ optional(optional($s->incomingMaterial)->project)->name ?: 'General' }} | {{ $fmt($s->quantity) }} {{ $s->unit }} available
                               </option>
                             @endforeach
@@ -131,15 +132,14 @@
                         @endif
                       </td>
                     @endif
-                    @if($type === 'store_receipt')
-                      <td><input type="text" name="category[{{ $id }}]" class="form-control form-control-sm" maxlength="255" placeholder="General" value="{{ old("category.$id") }}" {{ $disabled ? 'disabled' : '' }}></td>
-                    @endif
+                    <td><input type="text" name="category[{{ $id }}]" class="form-control form-control-sm category-input" maxlength="255" value="{{ old("category.$id") }}" {{ $disabled ? 'disabled' : '' }}></td>
+                    <td><input type="text" name="brand[{{ $id }}]" class="form-control form-control-sm brand-input" maxlength="255" value="{{ old("brand.$id") }}" {{ $disabled ? 'disabled' : '' }}></td>
                     <td>
                       <input type="number" name="quantity[{{ $id }}]" step="{{ $step }}" min="{{ $step }}" max="{{ (float) $open }}" data-open="{{ (float) $open }}" class="form-control form-control-sm qty-input" value="{{ old("quantity.$id") }}" {{ $disabled ? 'disabled' : '' }}>
                     </td>
                   </tr>
                 @empty
-                  <tr><td colspan="8" class="text-center text-muted">No items.</td></tr>
+                  <tr><td colspan="9" class="text-center text-muted">No items.</td></tr>
                 @endforelse
               </tbody>
             </table>
@@ -161,11 +161,19 @@
     function sync($row) {
       var $q = $row.find('.qty-input');
       var $s = $row.find('.stock-select');
+      $row.find('.category-input, .brand-input').prop('required', $q.val() !== '');
       if (!$s.length) { return; }
       var avail = parseFloat($s.find('option:selected').data('qty'));
       $q.attr('max', Math.min(parseFloat($q.data('open')), isNaN(avail) ? Infinity : avail));
       $s.prop('required', $q.val() !== '');
     }
+    // Choosing a stock row fills in its category and brand (still editable).
+    $('#record-form').on('change', '.stock-select', function () {
+      var $o = $(this).find('option:selected'), $row = $(this).closest('tr');
+      $row.find('.category-input').val($o.data('category') || '');
+      $row.find('.brand-input').val($o.data('brand') || '');
+    });
+
     $('#record-form tbody tr').each(function () { sync($(this)); })
       .on('input change', '.qty-input, .stock-select', function () { sync($(this).closest('tr')); });
 
