@@ -5,7 +5,9 @@ use App\Models\IncomingMaterial;
 use App\Models\Supplier;
 use App\Models\Driver;
 use App\Models\Project;
+use App\Models\PoReceiptEntry;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class IncomingMaterialController extends Controller
 {
@@ -157,35 +159,63 @@ class IncomingMaterialController extends Controller
             'store_location' => 'required|string|max:255',
             'dn_number' => 'required|string|max:255',
             'materials' => 'required|array',
+            'materials.*.id' => 'nullable|integer',
             'materials.*.item_name' => 'required|string|max:255',
             'materials.*.category' => 'required|string|max:255',
             'materials.*.brand' => 'nullable|string|max:255',
             'materials.*.unit' => 'required|string|max:255',
             'materials.*.quantity' => 'required|numeric|min:0',
         ]);
-    
+
         $incomingMaterial = IncomingMaterial::findOrFail($id);
-    
-        $incomingMaterial->update([
-            'date_time' => $validatedData['date_time'],
-            'source_type' => $validatedData['source_type'],
-            'driver_id' => $validatedData['source_type'] == 'driver' ? $validatedData['driver_id'] : null,
-            'supplier_id' => $validatedData['source_type'] == 'supplier' ? $validatedData['supplier_id'] : null,
-            'project_type' => $validatedData['project_type'],
-            'project_id' => $validatedData['project_type'] == 'project' ? $validatedData['project_id'] : null,
-            'engineer_name' => $validatedData['engineer_name'],
-            'store_location' => $validatedData['store_location'],
-            'dn_number' => $validatedData['dn_number'],
-        ]);
-    
-        // Delete old materials
-        $incomingMaterial->materials()->delete();
-    
-        // Insert new materials
-        foreach ($validatedData['materials'] as $materialData) {
-            $incomingMaterial->materials()->create($materialData);
+
+        // Existing rows are updated in place: portal order entries and stock issues refer to them by id.
+        $existing = $incomingMaterial->items()->get()->keyBy('id');
+        $keptIds = collect($validatedData['materials'])->pluck('id')->filter()->map(function ($id) {
+            return (int) $id;
+        });
+        $removed = $existing->except($keptIds->all());
+
+        $usedByPortalOrder = PoReceiptEntry::whereNull('voided_at')
+            ->where(function ($query) use ($removed) {
+                $query->whereIn('stock_item_id', $removed->modelKeys())
+                    ->orWhereIn('source_stock_item_id', $removed->modelKeys());
+            })->exists();
+
+        if ($usedByPortalOrder) {
+            return back()->withInput()->withErrors([
+                'materials' => 'An item you removed is used by a portal order. Void that entry on the order first.',
+            ]);
         }
-    
+
+        DB::transaction(function () use ($incomingMaterial, $validatedData, $existing, $removed) {
+            $incomingMaterial->update([
+                'date_time' => $validatedData['date_time'],
+                'source_type' => $validatedData['source_type'],
+                'driver_id' => $validatedData['source_type'] == 'driver' ? $validatedData['driver_id'] : null,
+                'supplier_id' => $validatedData['source_type'] == 'supplier' ? $validatedData['supplier_id'] : null,
+                'project_type' => $validatedData['project_type'],
+                'project_id' => $validatedData['project_type'] == 'project' ? $validatedData['project_id'] : null,
+                'engineer_name' => $validatedData['engineer_name'],
+                'store_location' => $validatedData['store_location'],
+                'dn_number' => $validatedData['dn_number'],
+            ]);
+
+            foreach ($validatedData['materials'] as $materialData) {
+                $item = $existing->get((int) ($materialData['id'] ?? 0));
+                unset($materialData['id']);
+
+                if ($item) {
+                    $item->update($materialData);
+                } else {
+                    $incomingMaterial->items()->create($materialData);
+                }
+            }
+
+            // One by one, so each removed row goes to the Recycle Bin with who deleted it.
+            $removed->each->delete();
+        });
+
         return redirect()->route('incoming-materials.index')->with('success', 'Incoming material updated successfully.');
     }
     

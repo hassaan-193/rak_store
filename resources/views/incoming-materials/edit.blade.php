@@ -27,6 +27,9 @@
             <div class="container-fluid">
                 <div class="row">
                     <div class="col-12">
+                        @if ($errors->any())
+                            <div class="alert alert-danger">{{ $errors->first() }}</div>
+                        @endif
 
                         <div class="card card-primary">
                             <div class="card-body">
@@ -159,6 +162,7 @@
                             <div class="card-body" id="materialsWrapper">
                                 @foreach ($incomingMaterial->materials as $index => $material)
                                     <div class="row material-row">
+                                        <input type="hidden" name="materials[{{ $index }}][id]" value="{{ $material->id }}">
                                         <div class="col-3">
                                             <div class="form-group">
                                                 <label>Item Name</label>
@@ -186,7 +190,7 @@
                                         <div class="col-2">
                                             <div class="form-group">
                                                 <label>Quantity</label>
-                                                <input type="number" name="materials[{{ $index }}][quantity]" class="form-control" value="{{ $material->quantity }}" required>
+                                                <input type="number" name="materials[{{ $index }}][quantity]" step="any" class="form-control" value="{{ $material->quantity }}" required>
                                             </div>
                                         </div>
                                     </div>
