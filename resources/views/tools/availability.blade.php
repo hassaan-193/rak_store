@@ -5,42 +5,63 @@
 <div class="container">
     <h2>Availabe Tools & Assignments</h2>
 
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>Item Name</th>
-                <th>Category</th>
-                <th>Item Code</th>
-                <th>Total Quantity</th>
-                <th>Available Quantity</th>
-                <th>Assigned Quantity</th>
-                <th>Assignments</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($tools as $tool)
-            <tr>
-                <td>{{ $tool['item_name'] }}</td>
-                <td>{{ $tool['category'] }}</td>
-                <td>{{ $tool['item_code'] }}</td>
-                <td>{{ $tool['total_quantity'] }}</td>
-                <td>{{ $tool['available_quantity'] }}</td>
-                <td>{{ $tool['assigned_quantity'] }}</td>
-                <td>
-                    <ul>
-                        @foreach($tool['assignments'] as $assignment)
-                        <li>
-                            <strong>Project:</strong> {{ $assignment->project_name }} |
-                            <strong>Worker:</strong> {{ $assignment->worker_name }} |
-                            <strong>Qty:</strong> {{ $assignment->quantity_issued }}
-                        </li>
+    @php
+        $groups = [
+            'inStock' => ['Available', $tools->filter(fn ($t) => $t['available_quantity'] > 0)],
+            'noStock' => ['Zero Quantity', $tools->filter(fn ($t) => $t['available_quantity'] <= 0)],
+        ];
+    @endphp
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        @foreach($groups as $key => [$label, $rows])
+            <li class="nav-item">
+                <a class="nav-link {{ $loop->first ? 'active' : '' }}" data-toggle="tab" href="#{{ $key }}" role="tab">
+                    {{ $label }} <span class="badge badge-secondary">{{ $rows->count() }}</span>
+                </a>
+            </li>
+        @endforeach
+    </ul>
+    <div class="tab-content">
+        @foreach($groups as $key => [$label, $rows])
+            <div class="tab-pane table-responsive {{ $loop->first ? 'show active' : '' }}" id="{{ $key }}" role="tabpanel">
+                <table class="table table-bordered tools-table" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Item Code</th>
+                            <th>Total Quantity</th>
+                            <th>Available Quantity</th>
+                            <th>Assigned Quantity</th>
+                            <th>Assignments</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($rows as $tool)
+                        <tr>
+                            <td>{{ $tool['item_name'] }}</td>
+                            <td>{{ $tool['category'] }}</td>
+                            <td>{{ $tool['item_code'] }}</td>
+                            <td>{{ $tool['total_quantity'] }}</td>
+                            <td>{{ $tool['available_quantity'] }}</td>
+                            <td>{{ $tool['assigned_quantity'] }}</td>
+                            <td>
+                                <ul>
+                                    @foreach($tool['assignments'] as $assignment)
+                                    <li>
+                                        <strong>Project:</strong> {{ $assignment->project_name }} |
+                                        <strong>Worker:</strong> {{ $assignment->worker_name }} |
+                                        <strong>Qty:</strong> {{ $assignment->quantity_issued }}
+                                    </li>
+                                    @endforeach
+                                </ul>
+                            </td>
+                        </tr>
                         @endforeach
-                    </ul>
-                </td>
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
+                    </tbody>
+                </table>
+            </div>
+        @endforeach
+    </div>
 </div>
 @endsection
 
@@ -56,7 +77,7 @@
 
   <script>
     $(document).ready(function () {
-      $('.table').DataTable({
+      $('.tools-table').DataTable({
         paging: true,
         searching: true,
         ordering: true,
