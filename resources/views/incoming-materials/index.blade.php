@@ -32,9 +32,6 @@
                     <div class="card">
                         <div class="card-header">
                             <h3 class="card-title">All Incoming Materials</h3>
-                            <div class="card-tools">
-                                <a href="{{ route('incoming-materials.create') }}" class="btn btn-primary btn-sm">Create New</a>
-                            </div>
                         </div>
                         <!-- /.card-header -->
                         <div class="card-body table-responsive">
