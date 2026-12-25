@@ -73,12 +73,6 @@
         </li>
         @endif
         <li class="nav-item">
-          <a href="{{ url('/incoming-materials') }}" class="nav-link {{ request()->is('incoming-materials') ? 'active' : '' }}">
-            <i class="nav-icon fas fa-warehouse"></i>
-            <p>Incoming Materials</p>
-          </a>
-        </li>
-        <li class="nav-item">
           <a href="{{ url('/incoming-materials/filter-by-project') }}" class="nav-link {{ request()->is('incoming-materials/filter-by-project') ? 'active' : '' }}">
             <i class="nav-icon fas fa-dolly"></i>
             <p>Incoming Inventory</p>
